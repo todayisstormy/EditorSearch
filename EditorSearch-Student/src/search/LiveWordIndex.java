@@ -5,6 +5,8 @@ import stats.Words;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
 
+import ds.DynamicArray;
+
 /**
  * YOUR CLASS (parts B and C): where every word of the text is. The exact behaviour and the
  * time target of every method are written in WordIndex. Keep the words in a WordMap (your
@@ -69,70 +71,189 @@ public class LiveWordIndex implements WordIndex {
         }
     }
 
-    //-----------------------------[skip list]---------------------------------------------------------------------------
-    private class skiplist{
-        //-----------------------------inner class--------------------------------------------------------
-        private class Node{
+    private class SkipList {
+        private class Node {
             Node next;
             Node prev;
             Node up;
             Node down;
             Hit hit;
 
-            public Node(Hit hit){
-                next = null;
-                prev = null;
-                up = null;
-                down = null;
+            public Node(Hit hit) {
                 this.hit = hit;
-            }   
+            }
         }
-        private class Level{
+        private class Level {
             private int height;
             private Node head;
             private Node tail;
+            Level prev;
+            Level next;
 
-            public Level(int height){
+            public Level(int height) {
+                this.height = height;
                 head = new Node(null);
                 tail = new Node(null);
-                this.height = height;
+                head.next = tail;
+                tail.prev = head;
             }
         }
-        //-------------------------------------------------------------------------------------------------------
+
         private int maxHeight = -1;
         private Level maxLevel = null;
+        private Level baseLevel = null;
+        private int size = 0;
 
-        public skiplist(){
+        public SkipList() {
             addLevel();
         }
 
-        public void add(Hit hit, int delta){
+        public void add(Hit hit, int delta) {
+            int newTimes = hit.times() + delta;
+            Hit updatedHit = new Hit(hit.line(), newTimes);
 
-        }
+            DynamicArray<Node> path = find(hit.line());
+            Node predecessor = path.getLast();
+            Node candidate = predecessor.next;
 
-        public Hit firstFrom(Hit hit){}
+            if (candidate != baseLevel.tail && candidate.hit.line().number() == hit.line().number()) {
+                Node current = candidate;
+                while (current != null) {
+                    current.hit = updatedHit;
+                    current = current.up;
+                }
 
-        public Hit first(){}
+                if (newTimes == 0) {
+                    remove(candidate);
+                }
+                return;
+            }
 
-        public int size(){}
+            if (newTimes == 0) {
+                return;
+            }
 
+            int towerHeight = randomHeight();
+            while (maxHeight < towerHeight) {
+                addLevel();
+            }
 
-      //--------------------------------------helper methods------------------------------------------------------------------
-      private Node find(Hit hit){
-        ma
+            path = find(hit.line());
+            predecessor = path.getLast();
 
-      }
+            Node lowerNode = new Node(updatedHit);
+            insertAfter(predecessor, lowerNode);
+            path.removeLast();
 
-      private void addLevel(){
-        Level level = new Level(maxHeight + 1);
-        if(maxHeight > 0){
-            maxLevel.head.up = level.head;
-            maxLevel.tail.up = level.tail;
-        }
-        maxLevel = level;
-        maxHeight++;
-      }
-      //-----------------------------------------------------------------------------------------------------------
+             for (int i = 1; i <= towerHeight; i++) {
+                Node upperPredecessor = path.getLast();
+                path.removeLast();
+
+                Node upperNode = new Node(updatedHit);
+                insertAfter(upperPredecessor, upperNode);
+
+                upperNode.down = lowerNode;
+                lowerNode.up = upperNode;
+                lowerNode = upperNode;
+            }  
+
+        size++;
     }
+
+    private void insertAfter(Node predecessor, Node newNode) {
+         newNode.prev = predecessor;
+         newNode.next = predecessor.next;
+         predecessor.next.prev = newNode;
+         predecessor.next = newNode;
+    }
+
+    public Line firstFrom(Line line) {
+         Node node = baseLevel.head;
+         while (node.next != baseLevel.tail) {
+            node = node.next;
+            if (node.hit.line().number() > line.number()) {
+                return node.hit.line();
+            }
+        }
+        return null;
+    }
+
+    public int size() {
+        return size;
+    }
+
+    private void remove(Node node) {
+        while (node.up != null) {
+            node = node.up;
+        }
+
+        while (node != null) {
+            Node lowerNode = node.down;
+
+            node.prev.next = node.next;
+            node.next.prev = node.prev;
+
+            if (lowerNode != null) {
+                lowerNode.up = null;
+            }
+            node.prev = null;
+            node.next = null;
+            node.up = null;
+            node.down = null;
+            node = lowerNode;
+        }
+        size--;
+    }
+
+    private DynamicArray<Node> find(Line line) {
+        DynamicArray<Node> path = new DynamicArray<>();
+        Level level = maxLevel;
+        Node node = level.head;
+        int target = line.number();
+
+        while (level != null) {
+            while (node.next != level.tail && node.next.hit.line().number() < target) {
+                node = node.next;
+            }
+
+            path.addLast(node);
+
+            if (level == baseLevel) {
+                break;
+            }
+
+            node = node.down;
+            level = level.prev;
+        }
+
+        return path;
+    }
+
+    private void addLevel() {
+        Level newLevel = new Level(maxHeight + 1);
+        if (maxLevel == null) {
+            baseLevel = newLevel;
+        } else {
+            newLevel.prev = maxLevel;
+            newLevel.head.down = maxLevel.head;
+            newLevel.tail.down = maxLevel.tail;
+
+            maxLevel.next = newLevel;
+            maxLevel.head.up = newLevel.head;
+            maxLevel.tail.up = newLevel.tail;
+        }
+
+        maxLevel = newLevel;
+        maxHeight++;
+    }
+
+    private int randomHeight() {
+        int height = 0;
+        while (Math.random() < 0.5) {
+            height++;
+        }
+        return height;
+    }
+}
 }
 
