@@ -68,4 +68,71 @@ public class LiveWordIndex implements WordIndex {
             throw new UnsupportedOperationException("not implemented yet");
         }
     }
+
+    //-----------------------------[skip list]---------------------------------------------------------------------------
+    private class skiplist{
+        //-----------------------------inner class--------------------------------------------------------
+        private class Node{
+            Node next;
+            Node prev;
+            Node up;
+            Node down;
+            Hit hit;
+
+            public Node(Hit hit){
+                next = null;
+                prev = null;
+                up = null;
+                down = null;
+                this.hit = hit;
+            }   
+        }
+        private class Level{
+            private int height;
+            private Node head;
+            private Node tail;
+
+            public Level(int height){
+                head = new Node(null);
+                tail = new Node(null);
+                this.height = height;
+            }
+        }
+        //-------------------------------------------------------------------------------------------------------
+        private int maxHeight = -1;
+        private Level maxLevel = null;
+
+        public skiplist(){
+            addLevel();
+        }
+
+        public void add(Hit hit, int delta){
+
+        }
+
+        public Hit firstFrom(Hit hit){}
+
+        public Hit first(){}
+
+        public int size(){}
+
+
+      //--------------------------------------helper methods------------------------------------------------------------------
+      private Node find(Hit hit){
+        ma
+
+      }
+
+      private void addLevel(){
+        Level level = new Level(maxHeight + 1);
+        if(maxHeight > 0){
+            maxLevel.head.up = level.head;
+            maxLevel.tail.up = level.tail;
+        }
+        maxLevel = level;
+        maxHeight++;
+      }
+      //-----------------------------------------------------------------------------------------------------------
+    }
 }
+
