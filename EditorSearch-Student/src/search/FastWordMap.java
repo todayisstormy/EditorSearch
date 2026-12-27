@@ -77,11 +77,11 @@ public class FastWordMap<V> implements WordMap<V> {
                     newTable[index] = node;
                 }
                 else{
-                    Node<V> copyNode = newTable[index];
-                    while(copyNode.next != null){
-                        copyNode = copyNode.next;
+                    Node<V> extantNode = newTable[index];
+                    while(extantNode.next != null){
+                        extantNode = extantNode.next;
                     }
-                    copyNode.next = node;
+                    extantNode.next = node;
                 }
 
                 node = nextNode;
@@ -201,7 +201,6 @@ public class FastWordMap<V> implements WordMap<V> {
 
     @Override
     public int size() {
-        
         return size;
     }
 
@@ -253,5 +252,17 @@ public class FastWordMap<V> implements WordMap<V> {
 
 
         }
+    }
+
+    private class IterableKeys implements Iterable<String> {
+
+        @Override
+        public Iterator<String> iterator() {
+            return new WordIterator();
+        }    
+    }
+
+    public Iterable<String> keySet(){
+        return new IterableKeys();
     }
 }

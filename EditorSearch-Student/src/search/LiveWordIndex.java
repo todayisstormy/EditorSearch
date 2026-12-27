@@ -14,33 +14,108 @@ import ds.DynamicArray;
  */
 public class LiveWordIndex implements WordIndex {
 
-    // TODO: your own fields, nested classes and private helper methods (no java.util collections).
+     private class WordInfo{
+        private int count;      //all repeation times in the whole text
+        private SkipList hits;     //all lines and times in every line
+    }
+    WordMap<WordInfo> infoMap;
     public LiveWordIndex() {
-        // TODO: initialise your fields
+         infoMap = new FastWordMap<>(100);
     }
 
     @Override
     public void lineChanged(Line line, String before, String after) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if(line == null || before == null || after == null)
+            throw new IllegalArgumentException();
+
+        FastWordMap<Integer> delta = new FastWordMap<>(10);
+        String word = "";
+        int count = 0;
+
+        for(int i = 0; i < before.length(); i++){
+            char charecter = before.charAt(i);
+            if(charecter != ' '){
+                word += charecter;
+            }
+            else{
+                if(delta.get(word) != null){
+                    count = delta.get(word);
+                }
+                delta.put(word, count - 1);
+                count = 0;
+                word = "";
+            }
+        }
+
+        for(int i = 0; i < after.length(); i++){
+            char charecter = after.charAt(i);
+            if(charecter != ' '){
+                word += charecter;
+            }
+            else{
+                if(delta.get(word) != null){
+                    count = delta.get(word);
+                }
+                delta.put(word, count + 1);
+                count = 0;
+                word = "";
+            }
+        }
+
+        SkipList hits;
+        WordInfo info;
+        boolean found;
+        for(String key : delta.keySet()){
+            count = delta.get(key);
+            if(count == 0)
+                continue;
+            try{
+                info = infoMap.get(key);
+                hits = info.hits;
+                found = false;
+                for(int i = 0; i < hits.size(); i++){
+                if(hits.get(i).line() == line){// todo get good
+                    hits.add(hits.get(i), count);
+                   // hits.get(i).add(count);
+                    found = true;
+                }
+            }
+            } catch (NullPointerException e) {
+                info = new WordInfo();
+                info.hits = new SkipList();
+                infoMap.put(key, info);
+                hits = info.hits;
+                found = false;
+            }
+            
+            if(!found){
+                //check add the new hit to the hits list
+                hits.add(new Hit(line, 0), count);
+                info.count += count;
+            }
+
+    
+        }
+
+
+        
     }
 
     @Override
     public int count(String word) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+         WordInfo info = infoMap.get(word);
+         return info.count;
     }
 
     @Override
     public int lineCount(String word) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        WordInfo info = infoMap.get(word);
+        return info.hits.size();
     }
 
     @Override
     public int words() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return infoMap.size();
     }
 
     @Override
@@ -165,6 +240,33 @@ public class LiveWordIndex implements WordIndex {
          newNode.next = predecessor.next;
          predecessor.next.prev = newNode;
          predecessor.next = newNode;
+    }
+
+    public Hit get(int index) {
+        if (index < 0 || index >= size) {
+            throw new IndexOutOfBoundsException("index " + index + " outside [0, " + size + ")");
+        }
+
+        Node node = baseLevel.head.next;
+        for (int i = 0; i < index; i++) {
+            node = node.next;
+        }
+        return node.hit;
+    }
+
+    public Hit get(Line line) {
+        if (line == null) {
+            throw new IllegalArgumentException();
+        }
+
+        Node predecessor = find(line).getLast();
+        Node candidate = predecessor.next;
+
+        if (candidate == baseLevel.tail
+                || candidate.hit.line().number() != line.number()) {
+            return null;
+        }
+        return candidate.hit;
     }
 
     public Line firstFrom(Line line) {
