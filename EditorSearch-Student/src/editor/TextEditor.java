@@ -10,11 +10,13 @@ import java.util.NoSuchElementException;
 
 /**
  * Editor core.
- *  - lines:   a DynamicArray, one entry per line (fast jump to line i);
- *  - a line:  a PositionalList of characters (fast insert/delete at the cursor);
- *  - cursor:  the line index plus the position of the character just BEFORE the cursor
- *             (null when the cursor is at the start of the line);
- *  - bookmark: the position of one character, so it follows the text when the text changes.
+ * - lines: a DynamicArray, one entry per line (fast jump to line i);
+ * - a line: a PositionalList of characters (fast insert/delete at the cursor);
+ * - cursor: the line index plus the position of the character just BEFORE the
+ * cursor
+ * (null when the cursor is at the start of the line);
+ * - bookmark: the position of one character, so it follows the text when the
+ * text changes.
  */
 public class TextEditor implements Editor {
 
@@ -30,8 +32,8 @@ public class TextEditor implements Editor {
     }
 
     private DynamicArray<PositionalList<Character>> lines;
-    private int curLine;                    // index of the cursor's line
-    private Position<Character> left;       // char before the cursor; null = line start
+    private int curLine; // index of the cursor's line
+    private Position<Character> left; // char before the cursor; null = line start
     private DynamicArray<Bookmark> bookmarks;
 
     public TextEditor() {
@@ -51,222 +53,373 @@ public class TextEditor implements Editor {
 
     @Override
     public int lineCount() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return lines.size();
     }
 
     @Override
     public int lineCapacity() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return lines.capacity();
     }
 
     @Override
     public String lineText(int i) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        StringBuilder sb = new StringBuilder();
+        for (char c : lines.get(i)) {
+            sb.append(c);
+        }
+        return sb.toString();
     }
 
     @Override
     public int lineLength(int i) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return lines.get(i).size();
     }
 
     @Override
     public int cursorLine() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return curLine;
     }
 
     @Override
     public int cursorColumn() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        int col = 0;
+        for (Position<Character> p = left; p != null; p = line().before(p)) {
+            col++;
+        }
+        return col;
     }
 
-    // ------------------------------------------------------------ moving the cursor
+    // ------------------------------------------------------------ moving the
+    // cursor
 
     @Override
     public void moveLeft() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (left != null) {
+            left = line().before(left);
+        } else if (curLine > 0) {
+            curLine--;
+            left = line().last();
+        }
     }
 
     @Override
     public void moveRight() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        Position<Character> right = (left == null) ? line().first() : line().after(left);
+        if (right != null) {
+            left = right;
+        } else if (curLine < lines.size() - 1) {
+            curLine++;
+            left = null;
+        }
     }
 
     @Override
     public void moveUp() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (curLine > 0) {
+            int col = cursorColumn();
+            curLine--;
+            placeAtColumn(col);
+        }
     }
 
     @Override
     public void moveDown() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (curLine < lines.size() - 1) {
+            int col = cursorColumn();
+            curLine++;
+            placeAtColumn(col);
+        }
     }
 
     @Override
     public void moveHome() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        left = null;
     }
 
     @Override
     public void moveEnd() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        left = line().last();
     }
 
     @Override
     public void moveTo(int line, int column) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        curLine = Math.max(0, Math.min(line, lines.size() - 1));
+        placeAtColumn(Math.max(0, column));
     }
 
-    /** Puts the cursor at column col of this line (at its end if the line is shorter). */
+    /**
+     * Puts the cursor at column col of this line (at its end if the line is
+     * shorter).
+     */
     private void placeAtColumn(int col) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        PositionalList<Character> line = line();
+        left = null;
+        for (int k = 0; k < col; k++) {
+            Position<Character> next = (left == null) ? line.first() : line.after(left);
+            if (next == null) {
+                break; // the line is shorter than col
+            }
+            left = next;
+        }
     }
 
     // ------------------------------------------------------------ editing
 
     @Override
     public void insertChar(char c) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (c == '\n') {
+            newLine();
+            return;
+        }
+        left = (left == null) ? line().addFirst(c) : line().addAfter(left, c);
     }
 
     @Override
     public void newLine() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        PositionalList<Character> rest = line().splitAfter(left); // text after the cursor
+        lines.add(curLine + 1, rest);
+        curLine++;
+        left = null;
     }
 
     @Override
     public void backspace() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (left != null) {
+            Position<Character> gone = left;
+            left = line().before(gone);
+            line().remove(gone);
+        } else if (curLine > 0) {
+            PositionalList<Character> prev = lines.get(curLine - 1);
+            Position<Character> joint = prev.last(); // the cursor goes after this char
+            prev.appendAll(line());
+            lines.remove(curLine);
+            curLine--;
+            left = joint;
+        }
     }
 
     @Override
     public void delete() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        Position<Character> right = (left == null) ? line().first() : line().after(left);
+        if (right != null) {
+            line().remove(right);
+        } else if (curLine < lines.size() - 1) {
+            line().appendAll(lines.get(curLine + 1));
+            lines.remove(curLine + 1);
+        }
     }
 
     // ------------------------------------------------------------ bookmarks
 
     /** Index of the bookmark with this name in the bookmarks array, or -1. */
     private int findBookmark(String name) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        for (int k = 0; k < bookmarks.size(); k++) {
+            if (bookmarks.get(k).name.equals(name)) {
+                return k;
+            }
+        }
+        return -1;
     }
 
-    /** Index of the line that holds position p, or -1 if p is in no line (deleted). */
+    /**
+     * Index of the line that holds position p, or -1 if p is in no line (deleted).
+     */
     private int lineOf(Position<Character> p) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).contains(p)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     @Override
     public boolean addBookmark(String name) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (name == null || name.trim().isEmpty()) {
+            return false;
+        }
+        name = name.trim();
+        Position<Character> target = (left == null) ? line().first() : line().after(left);
+        if (target == null) {
+            target = left; // end of line: the char before the cursor
+        }
+        if (target == null) {
+            return false; // empty line
+        }
+        int k = findBookmark(name);
+        if (k >= 0) {
+            bookmarks.get(k).pos = target;
+        } else {
+            bookmarks.addLast(new Bookmark(name, target));
+        }
+        return true;
     }
 
     @Override
     public boolean removeBookmark(String name) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        int k = findBookmark(name == null ? null : name.trim());
+        if (k < 0) {
+            return false;
+        }
+        bookmarks.remove(k);
+        return true;
     }
 
     @Override
     public boolean goToBookmark(String name) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        int k = findBookmark(name == null ? null : name.trim());
+        if (k < 0) {
+            return false;
+        }
+        Position<Character> target = bookmarks.get(k).pos;
+        int i = lineOf(target);
+        if (i < 0) {
+            return false; // the character was deleted
+        }
+        curLine = i;
+        left = line().before(target);
+        return true;
     }
 
     @Override
     public String[] bookmarkNames() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        String[] names = new String[bookmarks.size()];
+        for (int k = 0; k < names.length; k++) {
+            names[k] = bookmarks.get(k).name;
+        }
+        return names;
     }
 
     @Override
     public int bookmarkLine(String name) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        int k = findBookmark(name == null ? null : name.trim());
+        return (k < 0) ? -1 : lineOf(bookmarks.get(k).pos);
     }
 
-    // ------------------------------------------------------------ search and statistics
+    // ------------------------------------------------------------ search and
+    // statistics
 
     @Override
     public boolean find(String pattern) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (pattern == null || pattern.isEmpty()) {
+            return false;
+        }
+        int n = lines.size();
+        // k == n: the cursor's line once more, this time from its start
+        for (int k = 0; k <= n; k++) {
+            int i = (curLine + k) % n;
+            PositionalList<Character> line = lines.get(i);
+            Position<Character> start;
+            if (k == 0) { // skip the character right after the cursor
+                Position<Character> right = (left == null) ? line.first() : line.after(left);
+                start = (right == null) ? null : line.after(right);
+            } else {
+                start = line.first();
+            }
+            for (Position<Character> p = start; p != null; p = line.after(p)) {
+                if (matchesAt(line, p, pattern)) {
+                    curLine = i;
+                    left = line.before(p);
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** True if pattern appears in line starting at position start. */
     private boolean matchesAt(PositionalList<Character> line, Position<Character> start,
-                              String pattern) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+            String pattern) {
+        Position<Character> p = start;
+        for (int k = 0; k < pattern.length(); k++) {
+            if (p == null || p.getElement() != pattern.charAt(k)) {
+                return false;
+            }
+            p = line.after(p);
+        }
+        return true;
     }
 
     @Override
     public int charCount() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        int total = 0;
+        for (PositionalList<Character> line : lines) {
+            total += line.size();
+        }
+        return total;
     }
 
     @Override
     public int wordCount() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        int words = 0;
+        boolean inWord = false;
+        for (char c : this) {
+            if (Character.isWhitespace(c)) {
+                inWord = false;
+            } else if (!inWord) {
+                inWord = true;
+                words++;
+            }
+        }
+        return words;
     }
 
     // ------------------------------------------------------------ whole text
 
     @Override
     public String getText() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        StringBuilder sb = new StringBuilder();
+        for (char c : this) {
+            sb.append(c);
+        }
+        return sb.toString();
     }
 
     @Override
     public void setText(String text) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        lines = new DynamicArray<>();
+        lines.addLast(new LinkedPositionalList<>());
+        bookmarks = new DynamicArray<>();
+        curLine = 0;
+        left = null;
+        for (int k = 0; k < text.length(); k++) {
+            char c = text.charAt(k);
+            if (c != '\r') {
+                insertChar(c);
+            }
+        }
+        curLine = 0;
+        left = null;
     }
 
     @Override
     public Iterator<Character> iterator() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return new TextIterator();
     }
 
-    /** Walks line by line; returns '\n' when it passes from one line to the next. */
+    /**
+     * Walks line by line; returns '\n' when it passes from one line to the next.
+     */
     private class TextIterator implements Iterator<Character> {
-        private int lineIndex = 0;                                  // line being read
+        private int lineIndex = 0; // line being read
         private Iterator<Character> inLine = lines.get(0).iterator(); // walk in that line
 
         @Override
         public boolean hasNext() {
-            // TODO
-            throw new UnsupportedOperationException("not implemented yet");
+            return inLine.hasNext() || lineIndex < lines.size() - 1;
         }
 
         @Override
         public Character next() {
-            // TODO
-            throw new UnsupportedOperationException("not implemented yet");
+            if (inLine.hasNext()) {
+                return inLine.next();
+            }
+            if (lineIndex < lines.size() - 1) {
+                lineIndex++;
+                inLine = lines.get(lineIndex).iterator();
+                return '\n';
+            }
+            throw new NoSuchElementException();
         }
     }
 }

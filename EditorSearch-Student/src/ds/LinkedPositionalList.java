@@ -5,8 +5,10 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 
 /**
- * Positional list on a doubly linked list with two sentinel nodes (header and trailer).
- * Every node knows the list it belongs to (owner). A removed node has owner == null.
+ * Positional list on a doubly linked list with two sentinel nodes (header and
+ * trailer).
+ * Every node knows the list it belongs to (owner). A removed node has owner ==
+ * null.
  */
 public class LinkedPositionalList<E> implements PositionalList<E> {
 
@@ -15,7 +17,7 @@ public class LinkedPositionalList<E> implements PositionalList<E> {
         private E element;
         private Node<E> prev;
         private Node<E> next;
-        private LinkedPositionalList<E> owner;   // null after the node is removed
+        private LinkedPositionalList<E> owner; // null after the node is removed
 
         Node(E element, Node<E> prev, Node<E> next, LinkedPositionalList<E> owner) {
             this.element = element;
@@ -33,10 +35,10 @@ public class LinkedPositionalList<E> implements PositionalList<E> {
         }
     }
 
-    private final Node<E> header;    // sentinel before the first element
-    private final Node<E> trailer;   // sentinel after the last element
+    private final Node<E> header; // sentinel before the first element
+    private final Node<E> trailer; // sentinel after the last element
     private int size;
-    private int modCount;            // part E: +1 on every add, remove, split and append
+    private int modCount; // part E: +1 on every add, remove, split and append
 
     public LinkedPositionalList() {
         header = new Node<>(null, null, null, this);
@@ -49,13 +51,26 @@ public class LinkedPositionalList<E> implements PositionalList<E> {
 
     /**
      * Returns the node of p if p is a valid position of this list.
+     * 
      * @throws IllegalArgumentException if p was removed, is a sentinel, is null
-     *         or belongs to another list
+     *                                  or belongs to another list
      */
-    @SuppressWarnings("unchecked")
     private Node<E> validate(Position<E> p) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (!(p instanceof Node))
+            throw new IllegalArgumentException("this position is invalid!");
+
+        Node<E> node = (Node<E>) p;
+
+        if (node.owner == null)
+            throw new IllegalArgumentException("this position has been removed!");
+
+        if (node.owner != this)
+            throw new IllegalArgumentException("this position doesn't belong this list!");
+
+        if (node == header || node == trailer)
+            throw new IllegalArgumentException("this position belongs to sentinels!");
+
+        return node;
     }
 
     /** Returns the node as a Position, or null if it is a sentinel. */
@@ -65,8 +80,15 @@ public class LinkedPositionalList<E> implements PositionalList<E> {
 
     /** Creates a node for e between pred and succ and returns it. */
     private Position<E> addBetween(E e, Node<E> pred, Node<E> succ) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+
+        Node<E> newNode = new Node<E>(e, pred, succ, this);
+        pred.next = newNode;
+        succ.prev = newNode;
+
+        size++;
+        modCount++;
+
+        return position(newNode);
     }
 
     // ------------------------------------------------------------ queries
@@ -83,126 +105,225 @@ public class LinkedPositionalList<E> implements PositionalList<E> {
 
     @Override
     public Position<E> first() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+
+        return position(header.next);
     }
 
     @Override
     public Position<E> last() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+
+        return position(trailer.prev);
     }
 
     @Override
     public Position<E> before(Position<E> p) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        Node<E> current = validate(p);
+
+        return position(current.prev);
+
     }
 
     @Override
     public Position<E> after(Position<E> p) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        Node<E> current = validate(p);
+
+        return position(current.next);
     }
 
     @Override
     public boolean contains(Position<E> p) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        try {
+            validate(p);
+            return true;
+        } catch (IllegalArgumentException e) {
+
+            return false;
+        }
     }
 
     // ------------------------------------------------------------ updates
 
     @Override
     public Position<E> addFirst(E e) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+
+        return addBetween(e, header, header.next);
+
     }
 
     @Override
     public Position<E> addLast(E e) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+
+        return addBetween(e, trailer.prev, trailer);
+
     }
 
     @Override
     public Position<E> addBefore(Position<E> p, E e) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+
+        Node<E> current = validate(p);
+        return addBetween(e, current.prev, current);
+
     }
 
     @Override
     public Position<E> addAfter(Position<E> p, E e) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+
+        Node<E> current = validate(p);
+        return addBetween(e, current, current.next);
+
     }
 
     @Override
     public E set(Position<E> p, E e) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        Node<E> current = validate(p);
+
+        E oldValue = current.element;
+        current.element = e;
+
+        return oldValue;
     }
 
     @Override
     public E remove(Position<E> p) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        Node<E> current = validate(p);
+
+        current.prev.next = current.next;
+        current.next.prev = current.prev;
+        current.owner = null;
+        current.prev = null;
+        current.next = null;
+
+        size--;
+        modCount++;
+
+        return current.element;
+
     }
 
     @Override
     public PositionalList<E> splitAfter(Position<E> p) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        Node<E> before = (p == null) ? header : validate(p);
+        LinkedPositionalList<E> newList = new LinkedPositionalList<>();
+
+        Node<E> first = before.next;
+        if (first == trailer) {
+            return newList;
+        }
+        Node<E> last = trailer.prev;
+
+        int count = 0;
+        for (Node<E> n = first; n != trailer; n = n.next) {
+            n.owner = newList;
+            count++;
+        }
+
+        before.next = trailer;
+        trailer.prev = before;
+
+        newList.header.next = first;
+        first.prev = newList.header;
+        last.next = newList.trailer;
+        newList.trailer.prev = last;
+
+        this.size -= count;
+        newList.size = count;
+        this.modCount++;
+        newList.modCount++;
+
+        return newList;
     }
 
     @Override
     public void appendAll(PositionalList<E> other) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (!(other instanceof LinkedPositionalList<?>))
+            throw new IllegalArgumentException("other must be a LinkedPositionalList");
+
+        LinkedPositionalList<E> list = (LinkedPositionalList<E>) other;
+
+        if (list == this || list.size == 0)
+            return;
+
+        Node<E> last = trailer.prev;
+        Node<E> firstOther = list.header.next;
+        Node<E> lastOther = list.trailer.prev;
+        int count = list.size;
+
+        for (Node<E> n = firstOther; n != list.trailer; n = n.next)
+            n.owner = this;
+
+        last.next = firstOther;
+        firstOther.prev = last;
+        lastOther.next = trailer;
+        trailer.prev = lastOther;
+
+        list.header.next = list.trailer;
+        list.trailer.prev = list.header;
+
+        size += count;
+        list.size = 0;
+        modCount++;
+        list.modCount++;
     }
 
     // ------------------------------------------------------------ iteration
 
     @Override
     public Iterator<E> iterator() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return new ElementIterator();
     }
 
     @Override
     public Iterable<Position<E>> positions() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return new Iterable<Position<E>>() {
+            @Override
+            public Iterator<Position<E>> iterator() {
+                return new PositionIterator();
+            }
+        };
     }
 
-    /** Walks the positions from first to last; remove() removes the last one returned. */
+    /**
+     * Walks the positions from first to last; remove() removes the last one
+     * returned.
+     */
     private class PositionIterator implements Iterator<Position<E>> {
-        private Node<E> cursor = header.next;   // node that next() will return
-        private Node<E> recent = null;          // node returned by the last next()
+        private Node<E> cursor = header.next; // node that next() will return
+        private Node<E> recent = null; // node returned by the last next()
         private int expectedModCount = modCount;
 
         /** Part E (optional): fail-fast check. */
         private void checkForChanges() {
-            // TODO (optional, part E): throw ConcurrentModificationException if the list changed
+            if (expectedModCount != modCount)
+                throw new ConcurrentModificationException("the list was changed during iteration");
         }
 
         @Override
         public boolean hasNext() {
-            // TODO
-            throw new UnsupportedOperationException("not implemented yet");
+            return cursor != trailer;
         }
 
         @Override
         public Position<E> next() {
-            // TODO
-            throw new UnsupportedOperationException("not implemented yet");
+            checkForChanges();
+            if (!hasNext())
+                throw new NoSuchElementException("no more positions");
+
+            recent = cursor;
+            cursor = cursor.next;
+            return recent;
         }
 
         @Override
         public void remove() {
-            // TODO
-            throw new UnsupportedOperationException("not implemented yet");
+            checkForChanges();
+            if (recent == null)
+                throw new IllegalStateException("next() has not been called, or remove() was already called");
+
+            LinkedPositionalList.this.remove(recent);
+            recent = null;
+            expectedModCount = modCount;
         }
+
     }
 
     /** Same walk as PositionIterator, but returns the elements. */

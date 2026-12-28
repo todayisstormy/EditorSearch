@@ -2,115 +2,100 @@ package search;
 
 import stats.Words;
 
+import java.util.List;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
+import java.util.Random;
 
 import ds.DynamicArray;
 
 /**
- * YOUR CLASS (parts B and C): where every word of the text is. The exact behaviour and the
- * time target of every method are written in WordIndex. Keep the words in a WordMap (your
+ * YOUR CLASS (parts B and C): where every word of the text is. The exact
+ * behaviour and the
+ * time target of every method are written in WordIndex. Keep the words in a
+ * WordMap (your
  * FastWordMap); design everything else yourself.
  */
 public class LiveWordIndex implements WordIndex {
 
-     private class WordInfo{
-        private int count;      //all repeation times in the whole text
-        private SkipList hits;     //all lines and times in every line
-    }
-    WordMap<WordInfo> infoMap;
-    public LiveWordIndex() {
-         infoMap = new FastWordMap<>(100);
+    private class WordInfo {
+        private int infoCount; // all repeation times in the whole text
+        private SkipList lines; // all lines and times in every line
     }
 
+    WordMap<WordInfo> infoMap;
+
+    public LiveWordIndex() {
+        infoMap = new FastWordMap<>();
+    }
+
+    private void calculateDelta(WordMap<Integer> delta, String s, int del) {
+
+        Integer count = 0;
+        List<String> stringWords = Words.of(s);
+
+        for (String word : stringWords) {
+            count = delta.get(word);
+            if (count == null)
+                count = 0;
+
+            delta.put(word, count + del);
+            count = 0;
+        }
+    }
+
+    // -----------------------------[methods]-------------------------------
     @Override
     public void lineChanged(Line line, String before, String after) {
-        if(line == null || before == null || after == null)
+        if (line == null || before == null || after == null)
             throw new IllegalArgumentException();
 
-        FastWordMap<Integer> delta = new FastWordMap<>(10);
-        String word = "";
-        int count = 0;
+        WordMap<Integer> delta = new FastWordMap<>(20);
 
-        for(int i = 0; i < before.length(); i++){
-            char charecter = before.charAt(i);
-            if(charecter != ' '){
-                word += charecter;
-            }
-            else{
-                if(delta.get(word) != null){
-                    count = delta.get(word);
-                }
-                delta.put(word, count - 1);
-                count = 0;
-                word = "";
-            }
-        }
+        calculateDelta(delta, before, -1);
+        calculateDelta(delta, after, 1);
 
-        for(int i = 0; i < after.length(); i++){
-            char charecter = after.charAt(i);
-            if(charecter != ' '){
-                word += charecter;
-            }
-            else{
-                if(delta.get(word) != null){
-                    count = delta.get(word);
-                }
-                delta.put(word, count + 1);
-                count = 0;
-                word = "";
-            }
-        }
-
-        SkipList hits;
         WordInfo info;
-        boolean found;
-        for(String key : delta.keySet()){
-            count = delta.get(key);
-            if(count == 0)
+
+        Iterator<String> wordsIterator = delta.words();
+
+        while (wordsIterator.hasNext()) {
+            String word = wordsIterator.next();
+
+            int wordCount = delta.get(word);
+            if (wordCount == 0)
                 continue;
-            try{
-                info = infoMap.get(key);
-                hits = info.hits;
-                found = false;
-                for(int i = 0; i < hits.size(); i++){
-                if(hits.get(i).line() == line){// todo get good
-                    hits.add(hits.get(i), count);
-                   // hits.get(i).add(count);
-                    found = true;
-                }
-            }
-            } catch (NullPointerException e) {
+
+            info = infoMap.get(word);
+            if (info == null) {
                 info = new WordInfo();
-                info.hits = new SkipList();
-                infoMap.put(key, info);
-                hits = info.hits;
-                found = false;
-            }
-            
-            if(!found){
-                //check add the new hit to the hits list
-                hits.add(new Hit(line, 0), count);
-                info.count += count;
-            }
 
-    
+                info.lines = new SkipList();
+                info.lines.put(line, wordCount);
+
+                info.infoCount = wordCount;
+
+                infoMap.put(word, info);
+            } else {
+                info.infoCount += wordCount;
+                if (info.infoCount == 0)
+                    infoMap.remove(word);
+                else
+                    info.lines.put(line, wordCount);
+            }
         }
-
-
-        
     }
 
     @Override
     public int count(String word) {
-         WordInfo info = infoMap.get(word);
-         return info.count;
+        WordInfo info = infoMap.get(word);
+        return info == null ? 0 : info.infoCount;
     }
 
     @Override
     public int lineCount(String word) {
         WordInfo info = infoMap.get(word);
-        return info.hits.size();
+        return info == null ? 0 : info.lines.size();
     }
 
     @Override
@@ -118,244 +103,273 @@ public class LiveWordIndex implements WordIndex {
         return infoMap.size();
     }
 
+    // ---------------------------------[Iterators]--------------------------------------
     @Override
     public Iterator<Hit> hits(String word) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        WordInfo info = infoMap.get(word);
+        SkipList list = info == null ? new SkipList() : info.lines;
+        return new HitIterator(list.nodes());
     }
 
     @Override
     public Iterator<Hit> hits(String word, Line from) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (from == null)
+            throw new IllegalArgumentException();
+
+        WordInfo info = infoMap.get(word);
+        SkipList list = info == null ? new SkipList() : info.lines;
+        return new HitIterator(list.nodes(from));
     }
 
-    /** Gives the lines of one word from a starting point to the bottom of the text. */
+    /**
+     * Gives the lines of one word from a starting point to the bottom of the text.
+     */
     private static class HitIterator implements Iterator<Hit> {
+        Iterator<SkipList.Node> nodes;
+
+        public HitIterator(Iterator<SkipList.Node> itrator) {
+            nodes = itrator;
+        }
 
         @Override
         public boolean hasNext() {
-            // TODO
-            throw new UnsupportedOperationException("not implemented yet");
+            return nodes.hasNext();
         }
 
         @Override
         public Hit next() {
-            // TODO
-            throw new UnsupportedOperationException("not implemented yet");
+            if (!hasNext())
+                throw new NoSuchElementException();
+
+            SkipList.Node node = nodes.next();
+            Hit hit = new Hit(node.line, node.times);
+            return hit;
         }
     }
 
+    // --------------------------------[special-SkipList]---------------------------------
     private class SkipList {
-        private class Node {
+
+        public class Node {
             Node next;
             Node prev;
-            Node up;
             Node down;
-            Hit hit;
+            Node up;
+            Integer times;
+            Line line;
 
-            public Node(Hit hit) {
-                this.hit = hit;
-            }
-        }
-        private class Level {
-            private int height;
-            private Node head;
-            private Node tail;
-            Level prev;
-            Level next;
-
-            public Level(int height) {
-                this.height = height;
-                head = new Node(null);
-                tail = new Node(null);
-                head.next = tail;
-                tail.prev = head;
+            private Node(Line line, Integer times) {
+                this.line = line;
+                this.times = times;
+                this.next = null;
+                this.prev = null;
+                this.down = null;
+                this.up = null;
             }
         }
 
-        private int maxHeight = -1;
-        private Level maxLevel = null;
-        private Level baseLevel = null;
-        private int size = 0;
+        private int hight;
+        private Node start;
+        private int size;
+        private DynamicArray<Node> searchPath;
+        Random random = new Random();
 
         public SkipList() {
-            addLevel();
+            start = new Node(null, null);
+            start.next = new Node(null, null);
+            start.next.prev = start;
+            searchPath = new DynamicArray<>();
+            hight = 0;
+            size = 0;
         }
 
-        public void add(Hit hit, int delta) {
-            int newTimes = hit.times() + delta;
-            Hit updatedHit = new Hit(hit.line(), newTimes);
+        // ------------------------------[helper
+        // classes]-------------------------------------
+        private Node search(Line keyLine) {
+            for (int i = searchPath.size() - 1; i >= 0; i--)
+                searchPath.remove(i);
 
-            DynamicArray<Node> path = find(hit.line());
-            Node predecessor = path.getLast();
-            Node candidate = predecessor.next;
+            Node current = start;
 
-            if (candidate != baseLevel.tail && candidate.hit.line().number() == hit.line().number()) {
-                Node current = candidate;
-                while (current != null) {
-                    current.hit = updatedHit;
-                    current = current.up;
+            while (current.down != null) {
+                searchPath.addLast(current);
+                current = current.down;
+
+                while (nextKeyNotBig(keyLine, current.next.line))
+                    current = current.next;
+            }
+
+            return current;
+        }
+
+        private boolean nextKeyNotBig(Line keyLine, Line nextKey) {
+            if (nextKey == null)
+                return false;
+
+            if (keyLine.number() >= nextKey.number())
+                return true;
+            else
+                return false;
+        }
+
+        private Node insertAfterAbove(Node previous, Node down, Node node) {
+
+            node.prev = previous;
+            node.next = previous.next;
+            previous.next = node;
+            node.next.prev = node;
+
+            node.down = down;
+            if (down != null)
+                down.up = node;
+
+            return node;
+        }
+
+        private void addLevel() {
+            Node tail = start.next;
+            Node newHead = new Node(null, null);
+            Node newTail = new Node(null, null);
+
+            newHead.next = newTail;
+            newTail.prev = newHead;
+
+            newHead.down = start;
+            start.up = newHead;
+            newTail.down = tail;
+            tail.up = newTail;
+
+            start = newHead;
+            hight++;
+        }
+
+        // -----------------------------------[methods]-------------------------------------
+        public void put(Line line, Integer delta) {
+            if (line == null)
+                throw new IllegalArgumentException();
+
+            Node node = search(line);
+
+            if (node.line != null && node.line.number() == line.number()) {
+
+                if (node.times == -delta) {
+                    remove(node);
+                    return;
                 }
 
-                if (newTimes == 0) {
-                    remove(candidate);
+                while (node != null) {
+                    node.times += delta;
+                    node = node.up;
                 }
                 return;
             }
 
-            if (newTimes == 0) {
-                return;
+            int towerHeight = -1;
+            float randNum = 1;
+            Node down = null;
+            Node newNode = null;
+
+            while (randNum > 0.5) {
+
+                newNode = new Node(line, delta);
+                towerHeight += 1;
+                if (towerHeight >= hight) {
+                    addLevel();
+                }
+
+                down = insertAfterAbove(node, down, newNode);
+
+                // previous node in the upper level
+                if (searchPath.size() > 0)
+                    node = searchPath.remove(searchPath.size() - 1);
+                else
+                    node = start;
+
+                randNum = random.nextFloat(1);
+            }
+            size++;
+            return;
+        }
+
+        // public Integer get(Line line) {
+        // if (line == null)
+        // throw new IllegalArgumentException();
+
+        // Node node = search(line);
+
+        // if (node != null && line.number() == node.line.number())
+        // return node.times;
+
+        // return null;
+        // }
+
+        private void remove(Node node) {
+
+            while (node != null) {
+                node.prev.next = node.next;
+                node.next.prev = node.prev;
+
+                if (node.down != null)
+                    node.down.up = null;
+                node.down = null;
+
+                node = node.up;
+            }
+            size--;
+            return;
+        }
+
+        public int size() {
+            return size;
+        }
+
+        // -----------------------------[Iterators]------------------------
+        private class NodesIterator implements Iterator<Node> {
+            Node currsor;
+
+            NodesIterator() {
+                currsor = start;
+                // going to the first row (S0)
+                while (currsor.down != null) {
+                    currsor = currsor.down;
+                }
+
+                currsor = currsor.next;
             }
 
-            int towerHeight = randomHeight();
-            while (maxHeight < towerHeight) {
-                addLevel();
+            NodesIterator(Node startAt) {
+                currsor = startAt;
             }
 
-            path = find(hit.line());
-            predecessor = path.getLast();
-
-            Node lowerNode = new Node(updatedHit);
-            insertAfter(predecessor, lowerNode);
-            path.removeLast();
-
-             for (int i = 1; i <= towerHeight; i++) {
-                Node upperPredecessor = path.getLast();
-                path.removeLast();
-
-                Node upperNode = new Node(updatedHit);
-                insertAfter(upperPredecessor, upperNode);
-
-                upperNode.down = lowerNode;
-                lowerNode.up = upperNode;
-                lowerNode = upperNode;
-            }  
-
-        size++;
-    }
-
-    private void insertAfter(Node predecessor, Node newNode) {
-         newNode.prev = predecessor;
-         newNode.next = predecessor.next;
-         predecessor.next.prev = newNode;
-         predecessor.next = newNode;
-    }
-
-    public Hit get(int index) {
-        if (index < 0 || index >= size) {
-            throw new IndexOutOfBoundsException("index " + index + " outside [0, " + size + ")");
-        }
-
-        Node node = baseLevel.head.next;
-        for (int i = 0; i < index; i++) {
-            node = node.next;
-        }
-        return node.hit;
-    }
-
-    public Hit get(Line line) {
-        if (line == null) {
-            throw new IllegalArgumentException();
-        }
-
-        Node predecessor = find(line).getLast();
-        Node candidate = predecessor.next;
-
-        if (candidate == baseLevel.tail
-                || candidate.hit.line().number() != line.number()) {
-            return null;
-        }
-        return candidate.hit;
-    }
-
-    public Line firstFrom(Line line) {
-         Node node = baseLevel.head;
-         while (node.next != baseLevel.tail) {
-            node = node.next;
-            if (node.hit.line().number() > line.number()) {
-                return node.hit.line();
-            }
-        }
-        return null;
-    }
-
-    public int size() {
-        return size;
-    }
-
-    private void remove(Node node) {
-        while (node.up != null) {
-            node = node.up;
-        }
-
-        while (node != null) {
-            Node lowerNode = node.down;
-
-            node.prev.next = node.next;
-            node.next.prev = node.prev;
-
-            if (lowerNode != null) {
-                lowerNode.up = null;
-            }
-            node.prev = null;
-            node.next = null;
-            node.up = null;
-            node.down = null;
-            node = lowerNode;
-        }
-        size--;
-    }
-
-    private DynamicArray<Node> find(Line line) {
-        DynamicArray<Node> path = new DynamicArray<>();
-        Level level = maxLevel;
-        Node node = level.head;
-        int target = line.number();
-
-        while (level != null) {
-            while (node.next != level.tail && node.next.hit.line().number() < target) {
-                node = node.next;
+            @Override
+            public boolean hasNext() {
+                return currsor.line != null;
             }
 
-            path.addLast(node);
+            @Override
+            public Node next() {
+                if (!hasNext())
+                    throw new NoSuchElementException();
 
-            if (level == baseLevel) {
-                break;
+                Node current = currsor;
+                currsor = currsor.next;
+                return current;
             }
-
-            node = node.down;
-            level = level.prev;
         }
 
-        return path;
-    }
-
-    private void addLevel() {
-        Level newLevel = new Level(maxHeight + 1);
-        if (maxLevel == null) {
-            baseLevel = newLevel;
-        } else {
-            newLevel.prev = maxLevel;
-            newLevel.head.down = maxLevel.head;
-            newLevel.tail.down = maxLevel.tail;
-
-            maxLevel.next = newLevel;
-            maxLevel.head.up = newLevel.head;
-            maxLevel.tail.up = newLevel.tail;
+        public Iterator<Node> nodes() {
+            return new NodesIterator();
         }
 
-        maxLevel = newLevel;
-        maxHeight++;
-    }
+        public Iterator<Node> nodes(Line line) {
+            Node startAt = search(line);
+            if (startAt.line != null && line.number() == startAt.line.number())
+                return new NodesIterator(startAt);
 
-    private int randomHeight() {
-        int height = 0;
-        while (Math.random() < 0.5) {
-            height++;
+            else {
+                return new NodesIterator(startAt.next);
+            }
         }
-        return height;
+
     }
 }
-}
-
